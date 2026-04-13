@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Редактор карт Four Souls</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: 'Inter', 'Segoe UI', sans-serif;
+        --bg: #0c0f16;
+        --panel: #10131a;
+        --border: #1f2432;
+        --muted: #8f98b4;
+        --accent: #4d78ff;
+      }
+
+      html,
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: #f0f4ff;
+        height: 100%;
+        overflow: hidden;
+      }
+
+      .app {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        padding: 16px;
+        box-sizing: border-box;
+      }
+
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: center;
+        margin-bottom: 16px;
+      }
+
+      header h1 {
+        margin: 0;
+        font-size: 1.2rem;
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      button,
+      label.button {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        color: inherit;
+        padding: 6px 12px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 14px;
+      }
+
+      button:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+
+      input[type='file'] {
+        display: none;
+      }
+
+      .filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+
+      .filters input,
+      .filters select {
+        padding: 6px 8px;
+        border-radius: 6px;
+        border: 1px solid var(--border);
+        background: #080b12;
+        color: inherit;
+      }
+
+      .flag-filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .flag-filters label {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 12px;
+        background: #151a25;
+        padding: 4px 8px;
+        border-radius: 4px;
+      }
+
+      main {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 280px 1fr;
+        gap: 16px;
+        min-height: 0;
+      }
+
+      .card-list {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 8px;
+        overflow-y: auto;
+        height: 100%;
+      }
+
+      .card-item {
+        padding: 8px;
+        border-radius: 6px;
+        margin-bottom: 6px;
+        background: #151a25;
+        border: 1px solid transparent;
+        cursor: pointer;
+      }
+
+      .card-item.active {
+        border-color: var(--accent);
+        background: #1c2233;
+      }
+
+      .card-item__title {
+        font-weight: 600;
+      }
+
+      .card-item__meta {
+        font-size: 12px;
+        color: var(--muted);
+        display: flex;
+        justify-content: space-between;
+      }
+
+      .details {
+        display: flex;
+        gap: 16px;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 16px;
+        min-height: 0;
+      }
+
+      .preview {
+        width: 35%;
+        min-width: 260px;
+        border: 1px dashed var(--border);
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #080b12;
+        overflow: hidden;
+      }
+
+      .preview img {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+      }
+
+      .form {
+        flex: 1;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 12px;
+        overflow-y: auto;
+        padding-right: 6px;
+      }
+
+      .form label {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .form input,
+      .form textarea {
+        padding: 6px 8px;
+        border-radius: 6px;
+        border: 1px solid var(--border);
+        background: #090d14;
+        color: inherit;
+        resize: vertical;
+      }
+
+      .form textarea {
+        min-height: 80px;
+      }
+
+      fieldset {
+        grid-column: 1 / -1;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 8px 12px 12px;
+      }
+
+      fieldset label {
+        flex-direction: row;
+        align-items: center;
+        font-size: 13px;
+      }
+
+      .status {
+        color: var(--muted);
+        margin-top: 16px;
+      }
+
+      .status.error {
+        color: #ff9090;
+      }
+
+      @media (max-width: 900px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+
+        .details {
+          flex-direction: column;
+        }
+
+        .preview {
+          width: 100%;
+          min-height: 320px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <header>
+        <h1>Редактор cards.json</h1>
+        <div class="actions">
+          <label class="button">
+            Загрузить JSON
+            <input id="fileInput" type="file" accept=".json,application/json" />
+          </label>
+          <button id="addCard">Добавить карту</button>
+          <button id="duplicateCard" disabled>Дублировать</button>
+          <button id="deleteCard" disabled>Удалить</button>
+          <button id="downloadCards" disabled>Скачать JSON</button>
+        </div>
+      </header>
+
+      <section class="filters">
+        <input id="searchInput" type="text" placeholder="Поиск по имени или ID" />
+        <select id="typeFilter">
+          <option value="all">Все типы</option>
+        </select>
+        <select id="setFilter">
+          <option value="all">Все сеты</option>
+        </select>
+        <div class="flag-filters" id="flagFilters"></div>
+      </section>
+
+      <main>
+        <aside class="card-list" id="cardList"></aside>
+        <section class="details" id="details">
+          <div class="status">Загрузите существующий cards.json или создайте новую карту.</div>
+        </section>
+      </main>
+
+      <div class="status" id="statusBar"></div>
+    </div>
+
+    <script>
+      const booleanFields = [
+        'isEternal',
+        'isTrinket',
+        'isGuppy',
+        'isEvent',
+        'isCurse',
+        'isBoss',
+        'isShop',
+        'isTop',
+        'isSoul',
+        'active'
+      ];
+
+      const numericFields = ['cost', 'health', 'attack', 'damage', 'attackRoll'];
+
+      const textFields = ['id', 'name', 'type', 'set', 'imageUrl', 'description', 'effect'];
+
+      const baseCard = () => ({
+        id: `custom-${Date.now()}`,
+        name: 'Новая карта',
+        type: 'loot',
+        set: 'Custom',
+        imageUrl: '',
+        description: '',
+        cost: null,
+        health: null,
+        attack: null,
+        damage: null,
+        attackRoll: null,
+        active: false,
+        effect: '',
+        reward: null,
+        isEternal: false,
+        isTrinket: false,
+        isGuppy: false,
+        isEvent: false,
+        isCurse: false,
+        isBoss: false,
+        isShop: false,
+        isTop: false,
+        isSoul: false
+      });
+
+      const state = {
+        cards: [],
+        selectedId: null,
+        filters: {
+          search: '',
+          type: 'all',
+          set: 'all',
+          flags: booleanFields.reduce((acc, key) => {
+            if (key !== 'active') acc[key] = false;
+            return acc;
+          }, {})
+        }
+      };
+
+      const elements = {
+        fileInput: document.getElementById('fileInput'),
+        addCard: document.getElementById('addCard'),
+        duplicateCard: document.getElementById('duplicateCard'),
+        deleteCard: document.getElementById('deleteCard'),
+        downloadCards: document.getElementById('downloadCards'),
+        searchInput: document.getElementById('searchInput'),
+        typeFilter: document.getElementById('typeFilter'),
+        setFilter: document.getElementById('setFilter'),
+        flagFilters: document.getElementById('flagFilters'),
+        cardList: document.getElementById('cardList'),
+        details: document.getElementById('details'),
+        statusBar: document.getElementById('statusBar')
+      };
+
+      function normalizeCard(card = {}) {
+        const template = baseCard();
+        return {
+          ...template,
+          ...card,
+          reward: card.reward ?? null
+        };
+      }
+
+      function setStatus(message, isError = false) {
+        elements.statusBar.textContent = message || '';
+        elements.statusBar.className = isError ? 'status error' : 'status';
+      }
+
+      function loadFromFile(file) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const json = JSON.parse(reader.result);
+            if (!Array.isArray(json)) {
+              throw new Error('JSON должен быть массивом карт');
+            }
+            state.cards = json.map(normalizeCard);
+            state.selectedId = state.cards[0]?.id || null;
+            refreshUI();
+            setStatus(`Загружено ${state.cards.length} карт из файла "${file.name}"`);
+          } catch (err) {
+            console.error(err);
+            setStatus(err.message, true);
+          }
+        };
+        reader.onerror = () => setStatus('Не удалось прочитать файл', true);
+        reader.readAsText(file);
+      }
+
+      function refreshUI() {
+        renderFilters();
+        renderCardList();
+        renderDetails();
+        elements.downloadCards.disabled = state.cards.length === 0;
+        elements.duplicateCard.disabled = !state.selectedId;
+        elements.deleteCard.disabled = !state.selectedId;
+      }
+
+      function renderFilters() {
+        const types = Array.from(new Set(state.cards.map((card) => card.type))).sort();
+        const sets = Array.from(new Set(state.cards.map((card) => card.set))).sort();
+
+        elements.typeFilter.innerHTML =
+          '<option value="all">Все типы</option>' +
+          types.map((type) => `<option value="${type}">${type}</option>`).join('');
+        elements.typeFilter.value = state.filters.type;
+
+        elements.setFilter.innerHTML =
+          '<option value="all">Все сеты</option>' +
+          sets.map((set) => `<option value="${set}">${set}</option>`).join('');
+        elements.setFilter.value = state.filters.set;
+
+        elements.flagFilters.innerHTML = Object.entries(state.filters.flags)
+          .map(
+            ([flag, value]) => `
+              <label>
+                <input type="checkbox" data-flag="${flag}" ${value ? 'checked' : ''} />
+                ${flag}
+              </label>
+            `
+          )
+          .join('');
+      }
+
+      function getFilteredCards() {
+        return state.cards.filter((card) => {
+          if (state.filters.search) {
+            const term = state.filters.search.toLowerCase();
+            if (
+              !card.name.toLowerCase().includes(term) &&
+              !card.id.toLowerCase().includes(term)
+            ) {
+              return false;
+            }
+          }
+          if (state.filters.type !== 'all' && card.type !== state.filters.type) return false;
+          if (state.filters.set !== 'all' && card.set !== state.filters.set) return false;
+
+          for (const [flag, enabled] of Object.entries(state.filters.flags)) {
+            if (enabled && !card[flag]) return false;
+          }
+          return true;
+        });
+      }
+
+      function renderCardList() {
+        const cards = getFilteredCards();
+        if (cards.length === 0) {
+          elements.cardList.innerHTML =
+            '<div class="status">Нет карт. Отмените фильтры или загрузите файл.</div>';
+          return;
+        }
+
+        elements.cardList.innerHTML = cards
+          .map(
+            (card) => `
+            <div class="card-item ${card.id === state.selectedId ? 'active' : ''}" data-id="${
+              card.id
+            }">
+              <div class="card-item__title">${card.name}</div>
+              <div class="card-item__meta">
+                <span>${card.id}</span>
+                <span>${card.type}</span>
+              </div>
+            </div>
+          `
+          )
+          .join('');
+      }
+
+      function renderDetails() {
+        const card = state.cards.find((c) => c.id === state.selectedId);
+        if (!card) {
+          elements.details.innerHTML =
+            '<div class="status">Выберите карту слева или добавьте новую.</div>';
+          return;
+        }
+
+        const rewardText = card.reward ? JSON.stringify(card.reward, null, 2) : '';
+
+        elements.details.innerHTML = `
+          <div class="preview">
+            ${
+              card.imageUrl
+                ? `<img src="${card.imageUrl}" alt="${card.name}" onerror="this.src='';this.parentElement.textContent='Нет изображения';" />`
+                : '<div class="status">Нет изображения</div>'
+            }
+          </div>
+          <div class="form" id="cardForm">
+            ${textFields
+              .map((field) => {
+                const isTextarea = field === 'description' || field === 'effect';
+                const value = card[field] ?? '';
+                return `
+                  <label>
+                    <span>${field}</span>
+                    ${
+                      isTextarea
+                        ? `<textarea data-field="${field}">${value}</textarea>`
+                        : `<input type="text" data-field="${field}" value="${value}" />`
+                    }
+                  </label>
+                `;
+              })
+              .join('')}
+
+            ${numericFields
+              .map(
+                (field) => `
+                <label>
+                  <span>${field}</span>
+                  <input type="number" data-field="${field}" value="${card[field] ?? ''}" />
+                </label>
+              `
+              )
+              .join('')}
+
+            <fieldset>
+              <legend>Флаги</legend>
+              ${booleanFields
+                .map(
+                  (field) => `
+                    <label>
+                      <input type="checkbox" data-flag-field="${field}" ${
+                    card[field] ? 'checked' : ''
+                  } />
+                      ${field}
+                    </label>
+                  `
+                )
+                .join('')}
+            </fieldset>
+
+            <label style="grid-column: 1 / -1;">
+              <span>reward (JSON)</span>
+              <textarea data-field="reward" rows="4">${rewardText}</textarea>
+            </label>
+          </div>
+        `;
+      }
+
+      function persistChanges() {
+        renderCardList();
+        renderDetails();
+      }
+
+      function handleFieldChange(field, value) {
+        state.cards = state.cards.map((card) =>
+          card.id === state.selectedId ? { ...card, [field]: value } : card
+        );
+        if (field === 'id') {
+          state.selectedId = value;
+        }
+        persistChanges();
+      }
+
+      function restoreFocus(field, selectionStart, selectionEnd) {
+        requestAnimationFrame(() => {
+          const input = elements.details.querySelector(`[data-field="${field}"]`);
+          if (input) {
+            input.focus();
+            const len = input.value.length;
+            const start =
+              typeof selectionStart === 'number' && selectionStart >= 0
+                ? selectionStart
+                : len;
+            const end =
+              typeof selectionEnd === 'number' && selectionEnd >= 0 ? selectionEnd : len;
+            input.setSelectionRange(start, end);
+          }
+        });
+      }
+
+      function handleRewardChange(value, selectionStart, selectionEnd) {
+        const trimmed = value.trim();
+        if (!trimmed) {
+          handleFieldChange('reward', null);
+          restoreFocus('reward', selectionStart, selectionEnd);
+          return;
+        }
+        try {
+          const parsed = JSON.parse(trimmed);
+          handleFieldChange('reward', parsed);
+          setStatus('');
+          restoreFocus('reward', selectionStart, selectionEnd);
+        } catch {
+          setStatus('reward: невалидный JSON (изменения не применены)', true);
+        }
+      }
+
+      function addCard() {
+        const newCard = baseCard();
+        state.cards = [newCard, ...state.cards];
+        state.selectedId = newCard.id;
+        refreshUI();
+      }
+
+      function duplicateCard() {
+        const original = state.cards.find((card) => card.id === state.selectedId);
+        if (!original) return;
+        const copy = normalizeCard({
+          ...original,
+          id: `${original.id}-copy-${Date.now()}`
+        });
+        state.cards = [copy, ...state.cards];
+        state.selectedId = copy.id;
+        refreshUI();
+      }
+
+      function deleteCard() {
+        if (!state.selectedId) return;
+        const card = state.cards.find((c) => c.id === state.selectedId);
+        if (!card) return;
+        if (!confirm(`Удалить карту "${card.name}"?`)) return;
+        state.cards = state.cards.filter((c) => c.id !== state.selectedId);
+        state.selectedId = state.cards[0]?.id || null;
+        refreshUI();
+      }
+
+      function downloadCards() {
+        const blob = new Blob([JSON.stringify(state.cards, null, 2)], {
+          type: 'application/json'
+        });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `cards-${new Date().toISOString().split('T')[0]}.json`;
+        link.click();
+        URL.revokeObjectURL(url);
+      }
+
+      // Event bindings
+      elements.fileInput.addEventListener('change', (event) => {
+        const file = event.target.files?.[0];
+        if (file) {
+          loadFromFile(file);
+        }
+      });
+
+      elements.addCard.addEventListener('click', addCard);
+      elements.duplicateCard.addEventListener('click', duplicateCard);
+      elements.deleteCard.addEventListener('click', deleteCard);
+      elements.downloadCards.addEventListener('click', downloadCards);
+
+      elements.searchInput.addEventListener('input', (event) => {
+        state.filters.search = event.target.value;
+        renderCardList();
+      });
+
+      elements.typeFilter.addEventListener('change', (event) => {
+        state.filters.type = event.target.value;
+        renderCardList();
+      });
+
+      elements.setFilter.addEventListener('change', (event) => {
+        state.filters.set = event.target.value;
+        renderCardList();
+      });
+
+      elements.flagFilters.addEventListener('change', (event) => {
+        const flag = event.target.dataset.flag;
+        if (!flag) return;
+        state.filters.flags[flag] = event.target.checked;
+        renderCardList();
+      });
+
+      elements.cardList.addEventListener('click', (event) => {
+        const item = event.target.closest('.card-item');
+        if (!item) return;
+        state.selectedId = item.dataset.id;
+        renderCardList();
+        renderDetails();
+      });
+
+      let isHandlingInput = false;
+      elements.details.addEventListener('input', (event) => {
+        if (isHandlingInput) return;
+        const target = event.target;
+        const field = target.dataset.field;
+
+        if (field) {
+          const { selectionStart, selectionEnd } = target;
+          let value = target.value;
+          if (field === 'reward') {
+            handleRewardChange(value, selectionStart, selectionEnd);
+          } else if (numericFields.includes(field)) {
+            value = value === '' ? null : Number(value);
+            handleFieldChange(field, value);
+            restoreFocus(field, selectionStart, selectionEnd);
+          } else {
+            handleFieldChange(field, value);
+            restoreFocus(field, selectionStart, selectionEnd);
+          }
+          return;
+        }
+
+        const flagField = target.dataset.flagField;
+        if (flagField) {
+          handleFieldChange(flagField, target.checked);
+        }
+      });
+
+      // Инициализация пустого состояния
+      renderFilters();
+      renderCardList();
+    </script>
+  </body>
+</html>
+
